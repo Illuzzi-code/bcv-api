@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ejemplo funcional que consume la tasa USD del BCV desde la API local bcv-api hecha en Rust.">
+  <title>Tasa BCV · USD → VES | Ejemplo de API en Rust</title>
+  <style>
+    :root {
+      --tinta: #10233f;
+      --azul: #0c2c56;
+      --azul-claro: #1f4f8a;
+      --oro: #f2c14e;
+      --oro-claro: #ffe3a3;
+      --fondo: #f3f6fb;
+      --borde: #dbe4f0;
+      --texto-suave: #5a6b83;
+      --verde: #0f9d76;
+      --rojo: #b42318;
+      --sombra: 0 18px 50px rgba(16, 35, 63, 0.10);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+      color: var(--tinta);
+      background:
+        radial-gradient(circle at 8% 0%, #e0ebff 0, transparent 38%),
+        radial-gradient(circle at 96% 4%, #fff0c8 0, transparent 32%),
+        var(--fondo);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: #1a5fb4; text-underline-offset: 2px; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+      font-size: 0.92em;
+      background: rgba(16, 35, 63, 0.06);
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+
+    .contenedor {
+      width: min(1080px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 34px 0 44px;
+    }
+
+    .cabecera {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .marca { display: flex; align-items: center; gap: 14px; }
+
+    .logo {
+      width: 56px;
+      height: 56px;
+      flex: 0 0 56px;
+      display: grid;
+      place-items: center;
+      border-radius: 17px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+      background: linear-gradient(155deg, #174478 0%, #0b274c 58%, #06172e 100%);
+      box-shadow: inset 0 -4px 0 var(--oro), 0 10px 24px rgba(12, 44, 86, 0.26);
+    }
+
+    .eyebrow, .etiqueta {
+      margin: 0 0 5px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--texto-suave);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(24px, 3.4vw, 33px);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+    }
+    h1 span { color: var(--azul-claro); }
+
+    .estado {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(16, 35, 63, 0.09);
+      box-shadow: 0 8px 24px rgba(16, 35, 63, 0.07);
+      font-size: 13px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .punto { width: 9px; height: 9px; border-radius: 50%; background: #d9a514; }
+    .estado-ok .punto { background: var(--verde); box-shadow: 0 0 0 4px rgba(15, 157, 118, 0.16); }
+    .estado-error .punto { background: #d92d20; box-shadow: 0 0 0 4px rgba(217, 45, 32, 0.14); }
+    .estado-espera .punto { animation: latido 1.2s ease-in-out infinite; }
+
+    .intro {
+      max-width: 730px;
+      margin: 18px 0 24px;
+      color: var(--texto-suave);
+      font-size: 15.5px;
+      line-height: 1.6;
+    }
+    .intro strong { color: var(--tinta); }
+
+    .alerta-error, .alerta-aviso {
+      margin: 0 0 18px;
+      padding: 14px 18px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+    .alerta-error { background: #fff4f2; border: 1px solid #f5c6c0; color: #7a1b12; }
+    .alerta-aviso { background: #fff9e8; border: 1px solid #f0d58d; color: #6b4b05; }
+
+    .rejilla {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .tarjeta {
+      border-radius: 24px;
+      padding: 28px;
+      background: rgba(255, 255, 255, 0.93);
+      border: 1px solid rgba(16, 35, 63, 0.08);
+      box-shadow: var(--sombra);
+    }
+
+    .tarjeta-tasa {
+      position: relative;
+      overflow: hidden;
+      color: #fff;
+      border: 0;
+      background:
+        radial-gradient(circle at 100% 0%, rgba(242, 193, 78, 0.26), transparent 40%),
+        linear-gradient(150deg, #143e73 0%, #0a2548 56%, #06172e 100%);
+    }
+    .tarjeta-tasa::after {
+      content: "";
+      position: absolute;
+      width: 260px;
+      height: 260px;
+      right: -110px;
+      bottom: -150px;
+      border-radius: 50%;
+      border: 38px solid rgba(255, 255, 255, 0.045);
+      pointer-events: none;
+    }
+    .tarjeta-tasa > * { position: relative; z-index: 1; }
+
+    .tarjeta-cabecera {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .etiqueta-clara {
+      margin: 0 0 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--oro-claro);
+    }
+    .tarjeta-tasa h2 { margin: 0; font-size: 18px; font-weight: 600; color: #dce9fa; }
+    .moneda-chip {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      white-space: nowrap;
+    }
+
+    .tasa-principal {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 22px 0 16px;
+      font-variant-numeric: tabular-nums;
+    }
+    .simbolo { font-size: 26px; font-weight: 650; color: var(--oro-claro); }
+    .valor {
+      font-size: clamp(48px, 6.8vw, 76px);
+      font-weight: 800;
+      line-height: 0.98;
+      letter-spacing: -0.045em;
+      transition: opacity 0.2s ease;
+    }
+    .tarjeta-tasa.cargando .valor { opacity: 0.45; animation: pulso 1.1s ease-in-out infinite; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e8f0fb;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .chip-vivo { background: rgba(30, 190, 140, 0.2); border-color: rgba(77, 227, 182, 0.45); color: #c9fbe9; }
+    .chip-cache { background: rgba(242, 193, 78, 0.16); border-color: rgba(242, 193, 78, 0.42); color: #ffe8b3; }
+    .chip-alerta { background: rgba(255, 120, 100, 0.22); border-color: rgba(255, 155, 140, 0.5); color: #ffd9d2; }
+
+    .detalles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 17px 24px;
+      margin: 24px 0 0;
+      padding-top: 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .detalles dt {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: #9db7d8;
+    }
+    .detalles dd { margin: 5px 0 0; font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+    .detalles a { color: var(--oro-claro); text-decoration-color: rgba(255, 227, 163, 0.5); }
+
+    .tarjeta-conversor h2 { margin: 0 0 20px; font-size: 22px; letter-spacing: -0.025em; }
+    .tarjeta-conversor label, .conexion label { display: block; font-size: 12.5px; font-weight: 650; color: #3d506a; margin-bottom: 8px; }
+
+    .campo-monto { position: relative; display: flex; align-items: center; }
+    .campo-monto input {
+      width: 100%;
+      padding: 14px 62px 14px 38px;
+      border-radius: 15px;
+      border: 1.5px solid var(--borde);
+      background: #f8fafd;
+      color: var(--tinta);
+      font: inherit;
+      font-size: 23px;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .campo-monto input:focus, .fila-api input:focus {
+      border-color: var(--azul-claro);
+      box-shadow: 0 0 0 4px rgba(31, 79, 138, 0.13);
+      background: #fff;
+    }
+    .prefijo, .sufijo { position: absolute; font-weight: 700; color: var(--texto-suave); pointer-events: none; }
+    .prefijo { left: 16px; font-size: 19px; }
+    .sufijo { right: 15px; font-size: 11.5px; letter-spacing: 0.08em; }
+
+    .resultado-conversion {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 16px;
+      padding: 18px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #edf4ff, #f8fbff);
+      border: 1px solid #dbe8fb;
+    }
+    .resultado-etiqueta { font-size: 11px; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase; color: #58749a; }
+    .resultado-conversion strong { font-size: clamp(24px, 3vw, 31px); font-weight: 800; letter-spacing: -0.03em; color: var(--azul); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .formula { font-size: 12px; color: var(--texto-suave); }
+
+    .separador { border: 0; border-top: 1px solid var(--borde); margin: 22px 0 18px; }
+    .fila-api { display: flex; gap: 8px; flex-wrap: wrap; }
+    .fila-api input {
+      flex: 1 1 185px;
+      min-width: 0;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--borde);
+      background: #fff;
+      color: var(--tinta);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12.5px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .boton {
+      border: 0;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+    .boton:hover:not(:disabled) { transform: translateY(-1px); }
+    .boton:active:not(:disabled) { transform: translateY(0); }
+    .boton:focus-visible { outline: 3px solid rgba(31, 79, 138, 0.4); outline-offset: 2px; }
+    .boton:disabled { opacity: 0.62; cursor: wait; }
+    .boton-primario { background: var(--azul); color: #fff; }
+    .boton-primario:hover:not(:disabled) { background: #123e75; }
+    .boton-secundario { background: #fff; color: var(--azul); border: 1px solid var(--borde); }
+    .boton-secundario:hover { background: #f4f7fb; }
+    .ayuda { margin: 10px 0 0; font-size: 12px; line-height: 1.55; color: var(--texto-suave); }
+
+    .tarjeta-endpoints {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin-top: 20px;
+      padding: 22px 26px;
+    }
+    .tarjeta-endpoints h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    .endpoint {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      max-width: 100%;
+      padding: 7px 7px 7px 14px;
+      border-radius: 14px;
+      background: #f4f7fb;
+      border: 1px solid var(--borde);
+    }
+    .endpoint code { background: transparent; padding: 0; color: var(--azul); font-size: 13px; overflow-wrap: anywhere; }
+
+    footer { margin-top: 22px; }
+    footer p { margin: 0; max-width: 780px; font-size: 12px; line-height: 1.6; color: var(--texto-suave); }
+
+    @keyframes latido { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    @keyframes pulso { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.8; } }
+
+    @media (max-width: 860px) {
+      .rejilla { grid-template-columns: 1fr; }
+      .tarjeta { padding: 24px; }
+    }
+    @media (max-width: 520px) {
+      .contenedor { width: min(100% - 24px, 1080px); padding-top: 22px; }
+      .tarjeta { padding: 20px; border-radius: 20px; }
+      .detalles { grid-template-columns: 1fr; gap: 14px; }
+      .tarjeta-endpoints { padding: 20px; }
+      .fila-api .boton { flex: 1 1 100%; }
+      .estado { padding: 8px 12px; font-size: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="contenedor">
+    <header class="cabecera">
+      <div class="marca">
+        <div class="logo" aria-hidden="true">BCV</div>
+        <div>
+          <p class="eyebrow">Banco Central de Venezuela</p>
+          <h1>Tasa oficial <span>USD → VES</span></h1>
+        </div>
+      </div>
+      <div id="estadoApi" class="estado estado-espera" role="status" aria-live="polite">
+        <span class="punto" aria-hidden="true"></span>
+        <span id="estadoTexto">Conectando…</span>
+      </div>
+    </header>
+
+    <p class="intro">
+      Consulta la tasa <strong>USD</strong> publicada en
+      <a href="https://www.bcv.org.ve/" target="_blank" rel="noopener noreferrer">bcv.org.ve</a>,
+      servida por una API local escrita en Rust y redondeada a 2 decimales.
+    </p>
+
+    <div id="panelError" class="alerta-error" role="alert" hidden></div>
+    <div id="avisoObsoleta" class="alerta-aviso" role="status" hidden></div>
+
+    <section class="rejilla" aria-label="Tasa del día y conversor">
+      <article id="tarjetaTasa" class="tarjeta tarjeta-tasa" aria-labelledby="tituloTasa">
+        <div class="tarjeta-cabecera">
+          <div>
+            <p class="etiqueta-clara">Tasa de cambio</p>
+            <h2 id="tituloTasa">1 USD equivale a</h2>
+          </div>
+          <span class="moneda-chip">USD / VES</span>
+        </div>
+
+        <div class="tasa-principal" aria-live="polite">
+          <span class="simbolo">Bs.</span>
+          <span id="tasaValor" class="valor">—</span>
+        </div>
+
+        <div class="chips">
+          <span id="badgeCache" class="chip">Esperando datos…</span>
+          <span id="badgeRedondeo" class="chip">Redondeada a 2 decimales</span>
+        </div>
+
+        <dl class="detalles">
+          <div>
+            <dt>Valor publicado por el BCV</dt>
+            <dd id="tasaBcv">—</dd>
+          </div>
+          <div>
+            <dt>Fecha valor</dt>
+            <dd id="fechaValor">—</dd>
+          </div>
+          <div>
+            <dt>Consultado</dt>
+            <dd id="consultadoEn">—</dd>
+          </div>
+          <div>
+            <dt>Fuente</dt>
+            <dd><a id="enlaceFuente" href="https://www.bcv.org.ve/" target="_blank" rel="noopener noreferrer">bcv.org.ve ↗</a></dd>
+          </div>
+        </dl>
+      </article>
+
+      <article class="tarjeta tarjeta-conversor" aria-labelledby="tituloConversor">
+        <p class="etiqueta">Calculadora</p>
+        <h2 id="tituloConversor">Convierte USD a bolívares</h2>
+
+        <label for="montoUsd">Monto en dólares (USD)</label>
+        <div class="campo-monto">
+          <span class="prefijo" aria-hidden="true">$</span>
+          <input id="montoUsd" type="number" inputmode="decimal" min="0" step="0.01" value="100" autocomplete="off">
+          <span class="sufijo" aria-hidden="true">USD</span>
+        </div>
+
+        <div class="resultado-conversion" aria-live="polite">
+          <span class="resultado-etiqueta">Equivalente en bolívares</span>
+          <strong id="resultadoBs">—</strong>
+          <span id="formulaConversion" class="formula">Introduce un monto para calcular</span>
+        </div>
+
+        <hr class="separador">
+
+        <div class="conexion">
+          <label for="apiBase">Dirección de la API local</label>
+          <div class="fila-api">
+            <input id="apiBase" type="url" spellcheck="false" placeholder="http://127.0.0.1:3000" aria-describedby="ayudaApi">
+            <button id="btnActualizar" class="boton boton-primario" type="button">Actualizar tasa</button>
+          </div>
+          <p id="ayudaApi" class="ayuda">
+            Este ejemplo llama a <code>GET /api/tasa/usd</code>. Inicia <code>bcv-api.exe</code> antes de probar.
+          </p>
+        </div>
+      </article>
+    </section>
+
+    <section class="tarjeta tarjeta-endpoints" aria-labelledby="tituloEndpoints">
+      <div>
+        <p class="etiqueta">Para tu web o app móvil</p>
+        <h2 id="tituloEndpoints">Un solo endpoint, JSON listo para usar</h2>
+      </div>
+      <div class="endpoint">
+        <code>GET <span id="endpointUrl">http://127.0.0.1:3000/api/tasa/usd</span></code>
+        <button id="btnCopiar" class="boton boton-secundario" type="button">Copiar</button>
+      </div>
+    </section>
+
+    <footer>
+      <p>
+        Datos publicados por el Banco Central de Venezuela (BCV). Esta herramienta local no está afiliada al BCV;
+        verifica siempre la fuente oficial. La tasa de la API ya viene redondeada a 2 decimales.
+      </p>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const API_POR_DEFECTO = "http://127.0.0.1:3000";
+      const formateadorBs = new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const formateadorUsd = new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const $ = (id) => document.getElementById(id);
+
+      let tasaActual = null;
+
+      function normalizarBase(valor) {
+        const texto = String(valor || "").trim().replace(/\/+$/, "");
+        return texto || API_POR_DEFECTO;
+      }
+
+      function baseInicial() {
+        const parametros = new URLSearchParams(window.location.search);
+        const desdeUrl = parametros.get("api");
+        let guardada = null;
+        try { guardada = window.localStorage.getItem("bcv_api_base"); } catch (_) { /* file:// sin storage */ }
+        return normalizarBase(desdeUrl || guardada || API_POR_DEFECTO);
+      }
+
+      function guardarBase(base) {
+        try { window.localStorage.setItem("bcv_api_base", base); } catch (_) { /* sin almacenamiento */ }
+      }
+
+      function formatoBs(numero) { return formateadorBs.format(numero); }
+      function redondear2(numero) { return Math.round((numero + Number.EPSILON) * 100) / 100; }
+
+      function fijarEstado(tipo, texto) {
+        const estado = $("estadoApi");
+        estado.classList.remove("estado-espera", "estado-ok", "estado-error");
+        estado.classList.add(`estado-${tipo}`);
+        $("estadoTexto").textContent = texto;
+      }
+
+      function mostrarError(mensaje) {
+        const panel = $("panelError");
+        panel.textContent = mensaje;
+        panel.hidden = false;
+      }
+      function ocultarError() { $("panelError").hidden = true; }
+
+      function actualizarEndpoint(base) {
+        $("endpointUrl").textContent = `${base}/api/tasa/usd`;
+      }
+
+      function fechaLegible(iso) {
+        if (!iso) return "—";
+        const fecha = new Date(iso);
+        if (Number.isNaN(fecha.getTime())) return iso;
+        const texto = fecha.toLocaleString("es-VE", { timeZone: "UTC", dateStyle: "medium", timeStyle: "medium" });
+        return `${texto} UTC`;
+      }
+
+      function urlSegura(url) {
+        try {
+          const u = new URL(url);
+          return (u.protocol === "https:" || u.protocol === "http:") ? u.href : "https://www.bcv.org.ve/";
+        } catch (_) {
+          return "https://www.bcv.org.ve/";
+        }
+      }
+
+      function actualizarConversion() {
+        const entrada = $("montoUsd").value.trim().replace(",", ".");
+        const monto = Number(entrada);
+        const resultado = $("resultadoBs");
+        const formula = $("formulaConversion");
+
+        if (tasaActual === null || !Number.isFinite(tasaActual)) {
+          resultado.textContent = "—";
+          formula.textContent = "Esperando la tasa del BCV…";
+          return;
+        }
+        if (entrada === "" || !Number.isFinite(monto) || monto < 0) {
+          resultado.textContent = "—";
+          formula.textContent = "Introduce un monto válido mayor o igual a 0.";
+          return;
+        }
+
+        const convertido = redondear2(monto * tasaActual);
+        resultado.textContent = `Bs. ${formatoBs(convertido)}`;
+        formula.textContent = `${formateadorUsd.format(monto)} USD × ${formatoBs(tasaActual)} Bs/USD = Bs. ${formatoBs(convertido)}`;
+      }
+
+      function mostrarTasa(datos) {
+        const tasa = Number(datos.tasa);
+        if (!Number.isFinite(tasa)) throw new Error("La API devolvió una tasa inválida.");
+        tasaActual = tasa;
+
+        $("tasaValor").textContent = formatoBs(tasa);
+        $("tasaBcv").textContent = datos.tasa_bcv ? `${datos.tasa_bcv} Bs/USD` : "—";
+
+        const fechaTexto = datos.fecha_valor_texto || datos.fecha_valor || "No informada";
+        const mostrarIso = datos.fecha_valor && datos.fecha_valor_texto &&
+          !datos.fecha_valor_texto.includes(datos.fecha_valor);
+        $("fechaValor").textContent = mostrarIso ? `${fechaTexto} (${datos.fecha_valor})` : fechaTexto;
+        $("consultadoEn").textContent = fechaLegible(datos.consultado_en);
+        $("enlaceFuente").href = urlSegura(datos.url_fuente);
+
+        const badge = $("badgeCache");
+        badge.classList.remove("chip-vivo", "chip-cache", "chip-alerta");
+        if (datos.obsoleta) {
+          badge.textContent = "Tasa en caché (sin actualizar)";
+          badge.classList.add("chip-alerta");
+        } else if (datos.cache) {
+          badge.textContent = "Servida desde caché local";
+          badge.classList.add("chip-cache");
+        } else {
+          badge.textContent = "Consultada al BCV en vivo";
+          badge.classList.add("chip-vivo");
+        }
+
+        const aviso = $("avisoObsoleta");
+        if (datos.obsoleta) {
+          aviso.textContent = datos.advertencia || "No se pudo actualizar la tasa; se muestra la última disponible.";
+          aviso.hidden = false;
+        } else {
+          aviso.hidden = true;
+        }
+
+        actualizarConversion();
+      }
+
+      function mostrarCargando(cargando) {
+        $("tarjetaTasa").classList.toggle("cargando", cargando);
+        const boton = $("btnActualizar");
+        boton.disabled = cargando;
+        boton.textContent = cargando ? "Consultando…" : "Actualizar tasa";
+        if (cargando) fijarEstado("espera", "Consultando tasa…");
+      }
+
+      async function cargarTasa() {
+        if ($("btnActualizar").disabled) return;
+
+        const base = normalizarBase($("apiBase").value);
+        $("apiBase").value = base;
+        actualizarEndpoint(base);
+
+        if (!/^https?:\/\/[^/\s]+/i.test(base)) {
+          fijarEstado("error", "Dirección inválida");
+          mostrarError("La dirección de la API debe comenzar con http:// o https:// (por ejemplo, http://127.0.0.1:3000).");
+          return;
+        }
+
+        guardarBase(base);
+        ocultarError();
+        mostrarCargando(true);
+
+        const controlador = new AbortController();
+        const temporizador = window.setTimeout(() => controlador.abort(), 45000);
+
+        try {
+          const respuesta = await fetch(`${base}/api/tasa/usd`, {
+            method: "GET",
+            headers: { Accept: "application/json" },
+            cache: "no-store",
+            signal: controlador.signal
+          });
+
+          let datos = null;
+          try { datos = await respuesta.json(); } catch (_) { datos = null; }
+
+          if (!respuesta.ok || !datos || datos.ok !== true) {
+            const detalle = datos && datos.error && datos.error.mensaje
+              ? datos.error.mensaje
+              : `La API respondió con HTTP ${respuesta.status}.`;
+            throw new Error(detalle);
+          }
+
+          mostrarTasa(datos);
+          fijarEstado("ok", "API conectada");
+        } catch (error) {
+          if (error.name === "AbortError") {
+            mostrarError("La consulta tardó más de 45 segundos. El BCV puede estar lento o inaccesible; vuelve a intentarlo.");
+          } else if (error instanceof TypeError) {
+            mostrarError(`No se pudo conectar con la API en ${base}. Verifica que bcv-api.exe esté ejecutándose y que la dirección sea correcta.`);
+          } else {
+            mostrarError(error.message || "Ocurrió un error inesperado al consultar la API.");
+          }
+          fijarEstado("error", tasaActual === null ? "Sin conexión" : "Error al actualizar");
+        } finally {
+          window.clearTimeout(temporizador);
+          mostrarCargando(false);
+        }
+      }
+
+      function inicializar() {
+        const base = baseInicial();
+        $("apiBase").value = base;
+        actualizarEndpoint(base);
+        actualizarConversion();
+
+        $("montoUsd").addEventListener("input", actualizarConversion);
+        $("btnActualizar").addEventListener("click", cargarTasa);
+        $("apiBase").addEventListener("keydown", (evento) => {
+          if (evento.key === "Enter") {
+            evento.preventDefault();
+            cargarTasa();
+          }
+        });
+        $("btnCopiar").addEventListener("click", async () => {
+          const boton = $("btnCopiar");
+          try {
+            await navigator.clipboard.writeText($("endpointUrl").textContent);
+            boton.textContent = "¡Copiado!";
+          } catch (_) {
+            boton.textContent = "Selecciónalo y copia";
+          }
+          window.setTimeout(() => { boton.textContent = "Copiar"; }, 1800);
+        });
+
+        cargarTasa();
+      }
+
+      inicializar();
+    })();
+  </script>
+</body>
+</html>
