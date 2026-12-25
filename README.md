@@ -4,8 +4,18 @@ Aplicación en Rust que scrapea `https://www.bcv.org.ve/`, extrae la tasa **USD*
 
 Incluye el ejecutable ya compilado `bcv-api.exe` para Windows x64, una página de demostración (`ejemplo.html`) y scripts de prueba directa. No necesitas tener Rust instalado para usar el `.exe`.
 
+## Descarga directa (release)
+
+Si solo quieres usar la API sin compilar nada, descarga la versión ya compilada desde **GitHub Releases**:
+
+- **[bcv-api-windows-x64.zip](https://github.com/Illuzzi-code/bcv-api/releases/latest/download/bcv-api-windows-x64.zip)** — paquete completo para Windows x64 (ejecutable, demo, scripts, README y licencia).
+- **[bcv-api.exe](https://github.com/Illuzzi-code/bcv-api/releases/latest/download/bcv-api.exe)** — solo el ejecutable.
+
+Descomprime el ZIP, ejecuta `bcv-api.exe` y consulta `http://127.0.0.1:3000/api/tasa/usd`. No necesitas tener Rust instalado.
+
 ## Índice
 
+- [Descarga directa (release)](#descarga-directa-release)
 - [¿Cómo funciona la API?](#cómo-funciona-la-api)
 - [Inicio rápido](#inicio-rápido)
 - [Contenido de la carpeta](#contenido-de-la-carpeta)
@@ -150,10 +160,11 @@ curl.exe http://127.0.0.1:3000/health
 | `ejemplo.html` | Demo web autocontenida: muestra la tasa, el valor original del BCV, la fecha valor y convierte montos USD a bolívares. |
 | `probar_api.ps1` | Prueba directa con PowerShell: consulta la API, valida el formato de 2 decimales y convierte un monto. |
 | `probar_api.py` | La misma prueba directa en Python (solo biblioteca estándar). |
-| `bcv-api-windows-x64.zip` | Paquete listo para copiar a otra PC (ejecutable, demo, scripts y este README). |
+| `bcv-api-windows-x64.zip` | Paquete listo para copiar a otra PC (ejecutable, demo, scripts, README y licencia). |
 | `src/` | Código fuente Rust. |
 | `tests/` | Pruebas automatizadas del parser y de la API HTTP. |
 | `Cargo.toml`, `Cargo.lock` | Manifiesto y versiones bloqueadas de dependencias. |
+| `LICENSE` | Licencia MIT del proyecto. |
 
 ## Cómo usar la API desde tu web, app móvil o script
 
